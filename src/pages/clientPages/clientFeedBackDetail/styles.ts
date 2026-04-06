@@ -185,3 +185,8 @@ export const DownloadButton = styled(Button)`
     background: #8e24aa;
   }
 `;
+
+export const RecommendationsContainer = styled.div`
+  max-width: 800px;
+  margin: 32px auto 0;
+`;

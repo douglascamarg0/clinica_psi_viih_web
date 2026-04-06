@@ -1,8 +1,8 @@
-// src/pages/ScheduleAppointment/ScheduleAppointment.tsx
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import DatePicker from "react-datepicker";
+
 import "react-datepicker/dist/react-datepicker.css";
-import { Button } from "../../../components/button/Button";
 import { Input } from "../../../components/input/Input";
 import { Textarea } from "../../../components/textArea/TextArea";
 import { useAuth } from "../../../context/authContext/AuthContext";
@@ -19,10 +19,16 @@ import {
   SuccessMessage,
   FormGroup,
   Label,
-  BackLink,
   EmptyTimeMessage,
 } from "./styles";
-import { Calendar, Clock, CheckCircle, XCircle } from "lucide-react";
+import {
+  Calendar,
+  Clock,
+  CheckCircle,
+  XCircle,
+} from "lucide-react";
+import { showAlert } from "../../../utils/sweetAlert";
+import { BackButton } from "../../../components/backButton";
 
 // === DIAS DISPONÍVEIS (exemplo) ===
 const availableDates = [
@@ -74,7 +80,8 @@ export default function ScheduleAppointment() {
     if (selectedDate && selectedTime && reason.trim()) {
       setSubmitted(true);
       setTimeout(() => {
-        alert(
+        showAlert.success(
+          "Agendado!",
           `Consulta agendada para ${selectedDate.toLocaleDateString(
             "pt-BR"
           )} às ${selectedTime}!`
@@ -88,9 +95,9 @@ export default function ScheduleAppointment() {
     }
   };
 
-  return (
+return (
     <Container>
-      <BackLink to="/cliente">Voltar</BackLink>
+      <BackButton />
       <Header>
         <Calendar size={48} color="#4DB6AC" />
         <h1>Agendar Nova Consulta</h1>
@@ -100,52 +107,56 @@ export default function ScheduleAppointment() {
       {submitted && (
         <SuccessMessage>Agendamento realizado com sucesso!</SuccessMessage>
       )}
-<CalendarWrapper>
-  <DatePicker
-    selected={selectedDate}
-    onChange={handleDateChange}
-    minDate={new Date()}
-    inline
-    filterDate={isDateAvailable}
-    highlightDates={availableDates}
-    dayClassName={(date) =>
-      isDateAvailable(date) ? "available-day" : "unavailable-day"
-    }
-    placeholderText="Selecione uma data"
-  />
+      <CalendarWrapper>
+        <DatePicker
+          selected={selectedDate}
+          onChange={handleDateChange}
+          minDate={new Date()}
+          inline
+          filterDate={isDateAvailable}
+          highlightDates={availableDates}
+          dayClassName={(date) =>
+            isDateAvailable(date) ? "available-day" : "unavailable-day"
+          }
+          placeholderText="Selecione uma data"
+        />
 
-  {selectedDate ? (
-    <TimeGrid>
-      {Array.from({ length: 24 }, (_, i) => {
-        const hour = `${i.toString().padStart(2, "0")}:00`;
-        const isAvailable = availableTimes.includes(hour);
-        const isSelected = selectedTime === hour;
+        {selectedDate ? (
+          <TimeGrid>
+            {Array.from({ length: 24 }, (_, i) => {
+              const hour = `${i.toString().padStart(2, "0")}:00`;
+              const isAvailable = availableTimes.includes(hour);
+              const isSelected = selectedTime === hour;
 
-        return (
-          <TimeSlot
-            key={hour}
-            available={isAvailable}
-            selected={isSelected}
-            onClick={() => isAvailable && setSelectedTime(hour)}
-            disabled={!isAvailable}
-          >
-            {isAvailable ? (
-              isSelected ? <CheckCircle size={16} /> : <Clock size={16} />
-            ) : (
-              <XCircle size={16} />
-            )}
-            {hour}
-          </TimeSlot>
-        );
-      })}
-    </TimeGrid>
-  ) : (
-    <EmptyTimeMessage>
-      <Calendar size={40} />
-      <p>Selecione uma data para ver os horários disponíveis</p>
-    </EmptyTimeMessage>
-  )}
-</CalendarWrapper>
+              return (
+                <TimeSlot
+                  key={hour}
+                  available={isAvailable}
+                  selected={isSelected}
+                  onClick={() => isAvailable && setSelectedTime(hour)}
+                  disabled={!isAvailable}
+                >
+                  {isAvailable ? (
+                    isSelected ? (
+                      <CheckCircle size={16} />
+                    ) : (
+                      <Clock size={16} />
+                    )
+                  ) : (
+                    <XCircle size={16} />
+                  )}
+                  {hour}
+                </TimeSlot>
+              );
+            })}
+          </TimeGrid>
+        ) : (
+          <EmptyTimeMessage>
+            <Calendar size={40} />
+            <p>Selecione uma data para ver os horários disponíveis</p>
+          </EmptyTimeMessage>
+        )}
+      </CalendarWrapper>
       {selectedTime && selectedDate && (
         <SummaryCard>
           <SummaryTitle>Resumo do Agendamento</SummaryTitle>

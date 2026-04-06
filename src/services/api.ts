@@ -2,7 +2,7 @@ import axios from 'axios';
 
 // Configuração base da API
 const api = axios.create({
-    baseURL: 'http://localhost:5000', // URL da API NestJS
+    baseURL: process.env.REACT_APP_API_URL || 'http://localhost:5000', // URL vinda do .env
     timeout: 10000,
     headers: {
         'Content-Type': 'application/json',
@@ -80,7 +80,8 @@ api.interceptors.response.use(
 
             try {
                 // Tenta renovar os tokens
-                const response = await axios.post('http://localhost:5000/auth/refresh', {
+                const apiUrl = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+                const response = await axios.post(`${apiUrl}/auth/refresh`, {
                     refreshToken,
                 });
 

@@ -1,9 +1,14 @@
 // src/types/auth.ts
+export type UserRole = 'client' | 'psychologist' | 'admin';
+
 export interface User {
     id: string;
     name: string;
     email: string;
-    role: 'client' | 'psychologist';
+    role: UserRole;
+    roles?: UserRole[];
+    createdAt: string;
+    password_access_step?: string | null;
 }
 
 export interface AuthTokens {

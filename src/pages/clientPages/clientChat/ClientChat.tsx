@@ -1,73 +1,53 @@
-// src/pages/ClientChat/ClientChat.tsx
 import { useState, useEffect, useRef } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Button } from "../../../components/button/Button";
-import { Input } from "../../../components/input/Input";
+import { useNavigate, useLocation } from "react-router-dom";
+
 import {
   ChatContainer,
   Header,
-  BackLink,
   Title,
   MessagesContainer,
   Messages,
   MessageBubble,
-  MessageContent,
   MessageMeta,
   MessageTime,
-  MessageStatus,
   InputBar,
   SenderName,
+  ResponsiveSendButton,
+  ButtonText,
+  StatusBadge,
+  HeaderInfo,
+  VideoCallButton,
+  BackLink,
 } from "./styles";
+import { useTheme } from "styled-components";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Check, CheckCheck } from "lucide-react";
-import { StyledInput } from "../../../components/input/styles";
-import { StyledButton } from "../../../components/button/styles";
-
-interface Message {
-  id: number;
-  text: string;
-  sender: "client" | "psychologist";
-  timestamp: Date;
-  seen: boolean;
-}
-
-const mockMessages: Message[] = [
-  {
-    id: 1,
-    text: "Oi, Dra. Vitória! Posso adiantar a sessão de quinta?",
-    sender: "client",
-    timestamp: new Date(2025, 10, 14, 10, 30),
-    seen: true,
-  },
-  {
-    id: 2,
-    text: "Claro! Que tal quinta às 11h?",
-    sender: "psychologist",
-    timestamp: new Date(2025, 10, 14, 10, 32),
-    seen: true,
-  },
-  {
-    id: 3,
-    text: "Perfeito! Obrigada",
-    sender: "client",
-    timestamp: new Date(2025, 10, 14, 10, 33),
-    seen: true,
-  },
-  {
-    id: 4,
-    text: "Excelente. Te vejo lá!",
-    sender: "psychologist",
-    timestamp: new Date(2025, 10, 14, 10, 35),
-    seen: false,
-  },
-];
+import { StyledTextArea } from "./styles";
+// import { StyledButton } from "../../../components/button/styles"; // Removed usage
+import { Send, Video, Check, CheckCheck } from "lucide-react";
+import { ExpandableMessage } from "../../../components/chat/ExpandableMessage";
+import chatService, { ChatMessage } from "../../../services/chat/chat.service";
+import consultationsService, {
+  Consultation,
+} from "../../../services/consultations/consultations.service";
+import { useAuth } from "../../../context/authContext/AuthContext";
+import { BackButton } from "../../../components/backButton";
 
 export default function ClientChat() {
-  const { id } = useParams();
+  const theme = useTheme();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  // Obtém o ID da consulta ou do psicólogo do state da navegação
+  const consultationId = location.state?.consultationId as number | undefined;
+  const psychologistId = location.state?.psychologistId as number | undefined;
+
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<Message[]>(mockMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [isOtherUserOnline, setIsOtherUserOnline] = useState(false);
+  const [consultation, setConsultation] = useState<Consultation | null>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -77,32 +57,136 @@ export default function ClientChat() {
     scrollToBottom();
   }, [messages]);
 
-  const handleSend = () => {
-    if (!message.trim()) return;
+  // Redireciona se não houver ID da consulta nem do psicólogo
+  useEffect(() => {
+    if (!consultationId && !psychologistId) {
+      navigate("/cliente/consultas");
+    }
+  }, [consultationId, psychologistId, navigate]);
 
-    const newMsg: Message = {
-      id: messages.length + 1,
-      text: message,
-      sender: "client",
-      timestamp: new Date(),
-      seen: false,
+  useEffect(() => {
+    if (user && (consultationId || psychologistId)) {
+      const token = localStorage.getItem("auth_token");
+      const userIdNumber = Number(user.id);
+
+      if (token) {
+        chatService.connect(token);
+        chatService.joinRoom(userIdNumber, consultationId);
+
+        if (consultationId) {
+          // Mode: Consultation Chat
+          consultationsService
+            .findOne(consultationId)
+            .then((response) => {
+              if (response.data) setConsultation(response.data);
+            })
+            .catch((err) => console.error("Error loading consultation:", err));
+
+          chatService
+            .getHistory(consultationId)
+            .then((history) => {
+              if (Array.isArray(history)) setMessages(history);
+            })
+            .catch((err) => console.error("Error loading history:", err))
+            .finally(() =>
+              chatService.markAsRead(userIdNumber, consultationId),
+            );
+        } else if (psychologistId) {
+          // Mode: Direct Chat
+          chatService
+            .getDirectHistory(psychologistId)
+            .then((history) => {
+              if (Array.isArray(history)) setMessages(history);
+            })
+            .catch((err) => console.error("Error loading direct history:", err))
+            .finally(() =>
+              chatService.markAsRead(userIdNumber, undefined, psychologistId),
+            );
+        }
+
+        // Listen for new messages
+        chatService.onNewMessage((newMessage) => {
+          // Verify if message belongs to this conversation
+          const isRelevant = consultationId
+            ? newMessage.consultationId === consultationId
+            : newMessage.senderId === psychologistId ||
+              newMessage.receiverId === psychologistId;
+
+          if (isRelevant) {
+            setMessages((prev) => [...prev, newMessage]);
+            if (newMessage.senderId !== userIdNumber) {
+              chatService.markAsRead(
+                userIdNumber,
+                consultationId,
+                psychologistId,
+              );
+            }
+          }
+        });
+
+        // Listen for read confirmations
+        chatService.onMessagesRead(
+          ({ consultationId: cId, otherUserId, readBy }) => {
+            const isRelevant = consultationId
+              ? cId === consultationId
+              : otherUserId === psychologistId;
+
+            if (isRelevant && readBy !== userIdNumber) {
+              setMessages((prev) =>
+                prev.map((msg) => {
+                  if (msg.senderId === userIdNumber && !msg.visualization) {
+                    return { ...msg, visualization: true };
+                  }
+                  return msg;
+                }),
+              );
+            }
+          },
+        );
+
+        chatService.onActiveUsers((activeIds) => {
+          const otherOnline = activeIds.some((id) => id !== userIdNumber);
+          setIsOtherUserOnline(otherOnline);
+        });
+
+        chatService.onUserStatus(({ userId, status }) => {
+          if (
+            userId === psychologistId ||
+            (consultation && userId === consultation.psychologistId)
+          ) {
+            setIsOtherUserOnline(status === "online");
+          }
+        });
+      }
+    }
+
+    return () => {
+      chatService.offNewMessage();
+      chatService.offActiveUsers();
+      chatService.offUserStatus();
+      chatService.offMessagesRead();
+      chatService.disconnect();
     };
+  }, [user, consultationId, psychologistId]);
 
-    setMessages((prev) => [...prev, newMsg]);
+  const handleSend = () => {
+    if (!message.trim() || !user) return;
+
+    if (consultationId && !consultation?.isChatEnabled) return;
+
+    const userIdNumber = Number(user.id);
+    const receiverId = psychologistId || consultation?.psychologistId;
+
+    if (!receiverId) return;
+
+    chatService.sendMessage(userIdNumber, receiverId, message, consultationId);
     setMessage("");
-
-    // Simula resposta da psicóloga
-    setTimeout(() => {
-      const reply: Message = {
-        id: messages.length + 2,
-        text: "Entendido! Anotado.",
-        sender: "psychologist",
-        timestamp: new Date(),
-        seen: false,
-      };
-      setMessages((prev) => [...prev, reply]);
-    }, 1000);
   };
+
+  const isChatAvailable =
+    !consultationId || // Se não for vinculado a consulta, está sempre disponível
+    consultation?.status === "Agendado" ||
+    consultation?.status === "Reagendado";
 
   const formatTime = (date: Date) => {
     return format(date, "HH:mm", { locale: ptBR });
@@ -114,46 +198,98 @@ export default function ClientChat() {
     return isToday ? "Hoje" : format(date, "dd 'de' MMMM", { locale: ptBR });
   };
 
+  // if (!consultationId) {
+  //   return null; // Evita renderizar se estiver redirecionando
+  // }
+
   return (
     <ChatContainer>
-      <BackLink to="/cliente">Voltar</BackLink>
       <Header>
-        <Title>Chat com Dra. Vitória</Title>
+        <HeaderInfo>
+          <BackButton text="Voltar às consultas" />
+          <Title>
+            Chat com Dra. Vitória
+            <StatusBadge $online={isOtherUserOnline}>
+              ● {isOtherUserOnline ? "Online" : "Offline"}
+            </StatusBadge>
+          </Title>
+          {consultation && (
+            <div
+              style={{
+                fontSize: "0.8rem",
+                color: theme.colors.gray,
+                marginTop: "2px",
+              }}
+            >
+              Consulta de{" "}
+              {new Date(consultation.scheduledAt).toLocaleDateString("pt-BR")}{" "}
+              às{" "}
+              {new Date(consultation.scheduledAt).toLocaleTimeString("pt-BR", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </div>
+          )}
+        </HeaderInfo>
+
+        {consultation?.meetLink && (
+          <a
+            href={consultation.meetLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ textDecoration: "none" }}
+          >
+            <VideoCallButton variant="secondary">
+              <Video size={18} />
+              <span>Entrar na chamada de vídeo</span>
+            </VideoCallButton>
+          </a>
+        )}
       </Header>
 
       <MessagesContainer>
         <Messages>
           {messages.map((msg, index) => {
+            const msgDate = new Date(msg.createdAt);
+            const prevMsgDate =
+              index > 0 ? new Date(messages[index - 1].createdAt) : null;
+
             const showDate =
               index === 0 ||
-              formatDate(msg.timestamp) !==
-                formatDate(messages[index - 1].timestamp);
+              (prevMsgDate && formatDate(msgDate) !== formatDate(prevMsgDate));
 
-            const senderName =
-              msg.sender === "client" ? "Você" : "Dra. Vitória";
+            const userIdNumber = user ? Number(user.id) : 0;
+            const isMe = msg.senderId === userIdNumber;
+            const senderRole = isMe ? "client" : "psychologist";
+            const senderName = isMe ? "Você" : "Dra. Vitória";
 
             return (
               <div key={msg.id}>
                 {showDate && (
-                  <div className="date-separator">
-                    {formatDate(msg.timestamp)}
-                  </div>
+                  <div className="date-separator">{formatDate(msgDate)}</div>
                 )}
-                <MessageBubble sender={msg.sender}>
-                  <SenderName sender={msg.sender}>{senderName}</SenderName>
-                  <MessageContent sender={msg.sender}>
-                    {msg.text}
-                  </MessageContent>
+                <MessageBubble $sender={senderRole}>
+                  <SenderName $sender={senderRole}>{senderName}</SenderName>
+                  <ExpandableMessage
+                    content={msg.content}
+                    sender={senderRole}
+                  />
                   <MessageMeta>
-                    <MessageTime>{formatTime(msg.timestamp)}</MessageTime>
-                    {msg.sender === "client" && (
-                      <MessageStatus seen={msg.seen}>
-                        {msg.seen ? (
-                          <CheckCheck size={14} />
+                    <MessageTime>{formatTime(msgDate)}</MessageTime>
+                    {isMe && (
+                      <span
+                        style={{
+                          marginLeft: "4px",
+                          display: "flex",
+                          alignItems: "center",
+                        }}
+                      >
+                        {msg.visualization ? (
+                          <CheckCheck size={14} color="#34b7f1" />
                         ) : (
-                          <Check size={14} />
+                          <Check size={14} color="#999" />
                         )}
-                      </MessageStatus>
+                      </span>
                     )}
                   </MessageMeta>
                 </MessageBubble>
@@ -164,20 +300,54 @@ export default function ClientChat() {
         </Messages>
       </MessagesContainer>
 
-      <InputBar>
-        <StyledInput
-          placeholder="Digite sua mensagem..."
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          onKeyPress={(e) =>
-            e.key === "Enter" &&
-            !e.shiftKey &&
-            (e.preventDefault(), handleSend())
+      <InputBar
+        as="form"
+        onSubmit={(e: any) => {
+          e.preventDefault();
+          handleSend();
+        }}
+      >
+        <StyledTextArea
+          placeholder={
+            !isChatAvailable
+              ? "Chat indisponível para esta consulta."
+              : consultationId && !consultation?.isChatEnabled
+                ? "Aguardando a psicóloga habilitar o chat..."
+                : "Digite sua mensagem..."
           }
+          value={message}
+          disabled={
+            !!(consultationId && !consultation?.isChatEnabled) ||
+            !isChatAvailable
+          }
+          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
+            setMessage(e.target.value);
+            const target = e.target;
+            target.style.height = "auto";
+            target.style.height = `${Math.min(target.scrollHeight, 120)}px`;
+          }}
+          onKeyDown={(e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              handleSend();
+              // Reset height
+              const target = e.target as HTMLTextAreaElement;
+              target.style.height = "auto";
+            }
+          }}
+          rows={1}
         />
-        <StyledButton onClick={handleSend} disabled={!message.trim()}>
-          Enviar
-        </StyledButton>
+        <ResponsiveSendButton
+          type="submit"
+          disabled={
+            !message.trim() ||
+            !!(consultationId && !consultation?.isChatEnabled) ||
+            !isChatAvailable
+          }
+        >
+          <ButtonText>Enviar</ButtonText>
+          <Send size={18} className="send-icon" />
+        </ResponsiveSendButton>
       </InputBar>
     </ChatContainer>
   );

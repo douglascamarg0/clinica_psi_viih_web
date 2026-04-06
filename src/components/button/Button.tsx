@@ -2,7 +2,7 @@ import { StyledButton } from "./styles";
 import { ButtonHTMLAttributes } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "accent" | "outline";
+  variant?: "primary" | "secondary" | "accent" | "outline" | "danger";
   fullWidth?: boolean;
 }
 
@@ -13,7 +13,7 @@ export const Button = ({
   ...props
 }: ButtonProps) => {
   return (
-    <StyledButton variant={variant} fullWidth={fullWidth} {...props}>
+    <StyledButton $variant={variant} $fullWidth={fullWidth} {...props}>
       {children}
     </StyledButton>
   );

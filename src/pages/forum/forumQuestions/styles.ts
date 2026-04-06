@@ -1,35 +1,48 @@
 // src/pages/Forum/Questions/styles.ts
 import styled from 'styled-components';
-import { theme } from '../../../styles/theme';
 import { Link } from 'react-router-dom';
 import { Input } from '../../../components/input/Input';
 import { Button } from '../../../components/button/Button';
-
 
 export const Container = styled.div`
   max-width: 1000px;
   margin: 40px auto;
   padding: 20px;
+
+  @media (max-width: 768px) {
+    margin: 20px auto;
+    padding: 16px;
+  }
 `;
 
 export const BackLink = styled(Link)`
-  color: ${theme.colors.gray};
+  color: ${(props) => props.theme.colors.gray};
   font-size: 0.9rem;
   text-decoration: none;
-  display: inline-block;
-  margin-bottom: 16px;
-  transition: color 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: ${(props) => props.theme.colors.card};
+  transition: all 0.2s;
 
   &:hover {
-    color: ${theme.colors.primary};
+    color: ${(props) => props.theme.colors.primary};
+    background: ${(props) => props.theme.isDark ? "rgba(99, 102, 241, 0.1)" : "#f8fafc"};
   }
 `;
 
 export const Header = styled.h1`
   font-size: 2.4rem;
   margin: 0 0 20px;
-  color: ${theme.colors.text};
+  color: ${(props) => props.theme.colors.text};
   font-weight: 700;
+
+  @media (max-width: 768px) {
+    font-size: 1.8rem;
+  }
 `;
 
 export const ActionBar = styled.div`
@@ -47,8 +60,14 @@ export const FilterBar = styled.div`
   gap: 20px;
   margin-bottom: 40px;
   padding: 20px;
-  background: ${theme.colors.light};
-  border-radius: ${theme.radius};
+  background: ${(props) => props.theme.colors.light};
+  border-radius: ${(props) => props.theme.radius};
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 16px;
+  }
 `;
 
 export const FilterGroup = styled.div`
@@ -59,7 +78,7 @@ export const FilterGroup = styled.div`
 export const Label = styled.label`
   margin-bottom: 8px;
   font-weight: 600;
-  color: ${theme.colors.text};
+  color: ${(props) => props.theme.colors.text};
   font-size: 0.95rem;
 `;
 
@@ -73,16 +92,17 @@ export const AgeInput = styled(Input)`
 
 export const SexSelect = styled.select`
   padding: 12px 14px;
-  border: 1.5px solid ${theme.colors.border};
-  border-radius: ${theme.radius};
-  background: white;
+  border: 1.5px solid ${(props) => props.theme.colors.border};
+  border-radius: ${(props) => props.theme.radius};
+  background: ${(props) => props.theme.colors.card};
+  color: ${(props) => props.theme.colors.text};
   font-size: 1rem;
   cursor: pointer;
   transition: all 0.2s;
 
   &:focus {
     outline: none;
-    border-color: ${theme.colors.primary};
+    border-color: ${(props) => props.theme.colors.primary};
     box-shadow: 0 0 0 3px rgba(167, 199, 231, 0.3);
   }
 `;
@@ -96,16 +116,23 @@ export const QuestionList = styled.div`
 `;
 
 export const QuestionCard = styled.div<{ answered?: boolean }>`
-  background: white;
+  background: ${(props) => props.theme.colors.card};
   padding: 24px;
-  border-radius: ${theme.radius};
-  box-shadow: ${theme.shadow};
-  border-left: 5px solid ${props => props.answered ? theme.colors.secondary : '#e0e0e0'};
-  transition: all 0.3s ease;
+  border-radius: ${(props) => props.theme.radius};
+  box-shadow: ${(props) => props.theme.shadow};
+  border-left: 5px solid
+    ${(props) =>
+    props.answered
+      ? props.theme.colors.secondary
+      : props.theme.colors.border};
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:hover {
     transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+    box-shadow: ${(props) =>
+    props.theme.colors.background === "#0F172A"
+      ? "0 20px 25px -5px rgba(0, 0, 0, 0.7)"
+      : "0 10px 15px -3px rgba(0, 0, 0, 0.1)"};
   }
 `;
 
@@ -116,25 +143,26 @@ export const QuestionHeader = styled.div`
 export const QuestionText = styled.p`
   margin: 0 0 8px;
   font-weight: 500;
-  color: ${theme.colors.text};
+  color: ${(props) => props.theme.colors.text};
   line-height: 1.6;
   font-size: 1.05rem;
 `;
 
 export const QuestionDate = styled.small`
-  color: ${theme.colors.gray};
+  color: ${(props) => props.theme.colors.gray};
   font-size: 0.85rem;
 `;
 
 export const AnswerBox = styled.div`
   margin-top: 16px;
   padding: 16px;
-  background: ${theme.colors.light};
-  border-left: 4px solid ${theme.colors.secondary};
-  border-radius: 0 ${theme.radius} ${theme.radius} 0;
+  background: ${(props) => props.theme.colors.light};
+  border-left: 4px solid ${(props) => props.theme.colors.secondary};
+  border-radius: 4px ${(props) => props.theme.radius} ${(props) => props.theme.radius}
+    4px;
   font-size: 0.95rem;
   line-height: 1.6;
-  color: ${theme.colors.text};
+  color: ${(props) => props.theme.colors.text};
 `;
 
 export const Pagination = styled.div`

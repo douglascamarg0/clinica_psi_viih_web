@@ -4,8 +4,6 @@ import { theme } from '../../styles/theme';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/button/Button';
 import { Input } from '../../components/input/Input';
-import { Component } from 'react';
-
 // EXTENDER COM styled() PARA EVITAR ERRO
 const StyledInput = styled(Input)``;
 const StyledButton = styled(Button)``;

@@ -1,12 +1,8 @@
-// src/pages/Materials/Materials.tsx
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import {
   Container,
   Header,
-  BackLink,
   Title,
   SearchBar,
   Tabs,
@@ -16,302 +12,239 @@ import {
   MaterialHeader,
   MaterialTitle,
   MaterialMeta,
-  MaterialTags,
-  Tag,
   MaterialContent,
-  ExerciseSection,
-  ExerciseItem,
-  ExerciseCheckbox,
-  ExerciseLabel,
-  DownloadButton,
   EmptyState,
 } from "./styles";
 import {
   FileText,
   Video,
   Headphones,
-  Download,
-  CheckCircle,
-  Circle,
   Search,
   BookOpen,
-  Brain,
-  Heart,
-  Lightbulb,
-  Target,
-  Clock,
+  FileType,
+  ExternalLink,
 } from "lucide-react";
-
-interface Material {
-  id: string;
-  type: "pdf" | "video" | "audio" | "exercise";
-  title: string;
-  description: string;
-  date: Date;
-  tags: string[];
-  url?: string;
-  exercises?: Exercise[];
-}
-
-interface Exercise {
-  id: string;
-  text: string;
-  completed: boolean;
-}
-
-const materials: Material[] = [
-  {
-    id: "1",
-    type: "pdf",
-    title: "Técnicas de Respiração 4-7-8",
-    description:
-      "Guia completo para reduzir ansiedade com a respiração diafragmática.",
-    date: new Date(2025, 10, 10),
-    tags: ["respiração", "ansiedade", "relaxamento"],
-    url: "/materials/respiracao-478.pdf",
-  },
-  {
-    id: "2",
-    type: "video",
-    title: "Mindfulness em 5 Minutos",
-    description:
-      "Vídeo guiado para iniciantes praticarem atenção plena no dia a dia.",
-    date: new Date(2025, 10, 8),
-    tags: ["mindfulness", "meditação", "iniciante"],
-    url: "https://youtube.com/watch?v=abc123",
-  },
-  {
-    id: "3",
-    type: "exercise",
-    title: "Diário de Gratidão Semanal",
-    description:
-      "Exercício prático para cultivar positividade e bem-estar emocional.",
-    date: new Date(2025, 10, 5),
-    tags: ["gratidão", "exercício", "semanal"],
-    exercises: [
-      {
-        id: "e1",
-        text: "Escreva 3 coisas pelas quais você é grato hoje",
-        completed: false,
-      },
-      {
-        id: "e2",
-        text: "Identifique uma pessoa que te ajudou esta semana",
-        completed: true,
-      },
-      {
-        id: "e3",
-        text: "Registre um momento de alegria do dia",
-        completed: false,
-      },
-    ],
-  },
-  {
-    id: "4",
-    type: "audio",
-    title: "Relaxamento Muscular Progressivo",
-    description: "Áudio de 15 minutos para aliviar tensão física e mental.",
-    date: new Date(2025, 10, 3),
-    tags: ["relaxamento", "corpo", "áudio"],
-    url: "/materials/relaxamento.mp3",
-  },
-];
-
-const getTypeIcon = (type: Material["type"]) => {
-  switch (type) {
-    case "pdf":
-      return FileText;
-    case "video":
-      return Video;
-    case "audio":
-      return Headphones;
-    case "exercise":
-      return Target;
-  }
-};
-
-const getTypeColor = (type: Material["type"]) => {
-  switch (type) {
-    case "pdf":
-      return "#ef4444";
-    case "video":
-      return "#3b82f6";
-    case "audio":
-      return "#8b5cf6";
-    case "exercise":
-      return "#10b981";
-  }
-};
+import { useAuth } from "../../../context/authContext/AuthContext";
+import recommendationsService, {
+  Recommendation,
+  UrlType,
+} from "../../../services/recommendations/recommendations.service";
+import { useTheme } from "styled-components";
+import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
+import { showAlert } from "../../../utils/sweetAlert";
+import { BackButton } from "../../../components/backButton";
 
 export default function ClientMaterials() {
-  const [activeTab, setActiveTab] = useState<
-    "all" | "pdf" | "video" | "audio" | "exercise"
-  >("all");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [completedExercises, setCompletedExercises] = useState<Set<string>>(
-    new Set()
-  );
+  const theme = useTheme();
+  const { user } = useAuth();
+  const [materials, setMaterials] = useState<Recommendation[]>([]);
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [loading, setLoading] = useState(true);
 
-  const filteredMaterials = materials.filter((material) => {
-    const matchesTab = activeTab === "all" || material.type === activeTab;
+  const loadMaterials = useCallback(async () => {
+    if (!user) return;
+    try {
+      setLoading(true);
+      const result = await recommendationsService.findByPatient(+user.id);
+      if (result.status && result.data) {
+        setMaterials(result.data);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar materiais:", error);
+      showAlert.error("Erro", "Não foi possível carregar os materiais.");
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadMaterials();
+  }, [loadMaterials]);
+
+  const filtered = materials.filter((m) => {
     const matchesSearch =
-      material.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      material.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      material.tags.some((tag) =>
-        tag.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-    return matchesTab && matchesSearch;
+      !search || m.urlLink.toLowerCase().includes(search.toLowerCase());
+    const matchesType = typeFilter === "all" || m.urlType === typeFilter;
+    return matchesSearch && matchesType;
   });
 
-  const toggleExercise = (exerciseId: string) => {
-    setCompletedExercises((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(exerciseId)) {
-        newSet.delete(exerciseId);
-      } else {
-        newSet.add(exerciseId);
-      }
-      return newSet;
-    });
+  const getIcon = (type: string) => {
+    switch (type) {
+      case "video":
+        return <Video size={24} />;
+      case "pdf":
+        return <FileText size={24} />;
+      case "audio":
+        return <Headphones size={24} />;
+      case "book":
+        return <BookOpen size={24} />;
+      case "doc":
+        return <FileType size={24} />;
+      default:
+        return <ExternalLink size={24} />;
+    }
   };
 
-  return (
+  const getTypeLabel = (type: string) => {
+    const labels: Record<string, string> = {
+      video: "Vídeo",
+      pdf: "PDF",
+      audio: "Áudio",
+      book: "Livro",
+      doc: "Documento",
+      others: "Outros",
+    };
+    return labels[type] || type;
+  };
+
+  if (loading) {
+    return <LoadingSpinner fullPage />;
+  }
+
+return (
     <Container>
-      <BackLink to="/cliente">Voltar</BackLink>
+      <BackButton />
+
       <Header>
-        <Title>Materiais & Exercícios</Title>
-        <p>Recursos recomendados pela Dra. Vitória para seu desenvolvimento</p>
+        <Title>Meus Materiais</Title>
+        <p style={{ color: theme.colors.gray, marginTop: "8px" }}>
+          Recursos e recomendações compartilhadas pela sua psicóloga
+        </p>
       </Header>
 
       <SearchBar>
         <Search size={20} />
         <input
           type="text"
-          placeholder="Buscar por título, tag ou descrição..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Buscar por link ou conteúdo..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
         />
       </SearchBar>
 
       <Tabs>
-        <Tab $active={activeTab === "all"} onClick={() => setActiveTab("all")}>
-          <BookOpen size={18} />
-          Todos
-        </Tab>
-        <Tab $active={activeTab === "pdf"} onClick={() => setActiveTab("pdf")}>
-          <FileText size={18} />
-          PDFs
+        <Tab
+          $active={typeFilter === "all"}
+          onClick={() => setTypeFilter("all")}
+        >
+          Todos ({materials.length})
         </Tab>
         <Tab
-          $active={activeTab === "video"}
-          onClick={() => setActiveTab("video")}
+          $active={typeFilter === UrlType.VIDEO}
+          onClick={() => setTypeFilter(UrlType.VIDEO)}
         >
-          <Video size={18} />
-          Vídeos
+          <Video size={16} /> Vídeos (
+          {materials.filter((m) => m.urlType === UrlType.VIDEO).length})
         </Tab>
         <Tab
-          $active={activeTab === "audio"}
-          onClick={() => setActiveTab("audio")}
+          $active={typeFilter === UrlType.PDF}
+          onClick={() => setTypeFilter(UrlType.PDF)}
         >
-          <Headphones size={18} />
-          Áudios
+          <FileText size={16} /> PDFs (
+          {materials.filter((m) => m.urlType === UrlType.PDF).length})
         </Tab>
         <Tab
-          $active={activeTab === "exercise"}
-          onClick={() => setActiveTab("exercise")}
+          $active={typeFilter === UrlType.AUDIO}
+          onClick={() => setTypeFilter(UrlType.AUDIO)}
         >
-          <Target size={18} />
-          Exercícios
+          <Headphones size={16} /> Áudios (
+          {materials.filter((m) => m.urlType === UrlType.AUDIO).length})
+        </Tab>
+        <Tab
+          $active={typeFilter === UrlType.BOOK}
+          onClick={() => setTypeFilter(UrlType.BOOK)}
+        >
+          <BookOpen size={16} /> Livros (
+          {materials.filter((m) => m.urlType === UrlType.BOOK).length})
         </Tab>
       </Tabs>
 
-      <ContentGrid>
-        {filteredMaterials.length === 0 ? (
-          <EmptyState>
-            <BookOpen size={64} />
-            <p>Nenhum material encontrado</p>
-            <span>Tente ajustar os filtros ou a busca</span>
-          </EmptyState>
-        ) : (
-          filteredMaterials.map((material) => {
-            const Icon = getTypeIcon(material.type);
-            const color = getTypeColor(material.type);
+      {filtered.length === 0 ? (
+        <EmptyState>
+          <p>
+            {search || typeFilter !== "all"
+              ? "Nenhum material encontrado com os filtros aplicados."
+              : "Você ainda não possui materiais compartilhados."}
+          </p>
+        </EmptyState>
+      ) : (
+        <ContentGrid>
+          {filtered.map((material) => (
+            <MaterialCard key={material.id}>
+              <MaterialHeader $color={theme.colors.primary}>
+                {getIcon(material.urlType)}
+                <div style={{ flex: 1 }}>
+                  <MaterialTitle>
+                    {getTypeLabel(material.urlType)}
+                  </MaterialTitle>
+                  <MaterialMeta>
+                    Adicionado em{" "}
+                    {new Date(material.createdAt).toLocaleDateString("pt-BR")}
+                  </MaterialMeta>
+                </div>
+              </MaterialHeader>
 
-            return (
-              <MaterialCard key={material.id}>
-                <MaterialHeader $color={color}>
-                  <Icon size={24} />
-                  <MaterialTitle>{material.title}</MaterialTitle>
-                </MaterialHeader>
+              <MaterialContent>
+                <a
+                  href={material.urlLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    color: theme.colors.primary,
+                    textDecoration: "none",
+                    wordBreak: "break-all",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                  }}
+                >
+                  <ExternalLink size={16} />
+                  {material.urlLink}
+                </a>
 
-                <MaterialMeta>
-                  <span>
-                    {format(material.date, "dd 'de' MMMM", { locale: ptBR })}
-                  </span>
-                  <span>•</span>
-                  <span>
-                    {material.type === "pdf"
-                      ? "PDF"
-                      : material.type === "video"
-                      ? "Vídeo"
-                      : material.type === "audio"
-                      ? "Áudio"
-                      : "Exercício"}
-                  </span>
-                </MaterialMeta>
+                {material.urlType === "pdf" && (
+                  <div style={{ marginTop: "16px" }}>
+                    <iframe
+                      src={material.urlLink}
+                      width="100%"
+                      height="400px"
+                      style={{
+                        border: `1px solid ${theme.colors.border}`,
+                        borderRadius: "8px",
+                      }}
+                      title="PDF Preview"
+                    />
+                  </div>
+                )}
 
-                <MaterialContent>
-                  <p>{material.description}</p>
-                </MaterialContent>
+                {material.urlType === "video" &&
+                  material.urlLink.includes("youtube") && (
+                    <div style={{ marginTop: "16px" }}>
+                      <iframe
+                        src={material.urlLink.replace("watch?v=", "embed/")}
+                        width="100%"
+                        height="300px"
+                        style={{ borderRadius: "8px" }}
+                        title="YouTube Video"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      />
+                    </div>
+                  )}
 
-                <MaterialTags>
-                  {material.tags.map((tag) => (
-                    <Tag key={tag}>#{tag}</Tag>
-                  ))}
-                </MaterialTags>
-
-                {material.type === "exercise" && material.exercises ? (
-                  <ExerciseSection>
-                    <h4>Atividades para esta semana:</h4>
-                    {material.exercises.map((exercise) => (
-                      <ExerciseItem key={exercise.id}>
-                        <ExerciseCheckbox
-                          $checked={completedExercises.has(exercise.id)}
-                          onClick={() => toggleExercise(exercise.id)}
-                        >
-                          {completedExercises.has(exercise.id) ? (
-                            <CheckCircle size={16} />
-                          ) : (
-                            <Circle size={16} />
-                          )}
-                        </ExerciseCheckbox>
-                        <ExerciseLabel
-                          $checked={completedExercises.has(exercise.id)}
-                        >
-                          {exercise.text}
-                        </ExerciseLabel>
-                      </ExerciseItem>
-                    ))}
-                  </ExerciseSection>
-                ) : material.url ? (
-                  <DownloadButton
-                    href={material.url}
-                    target="_blank"
-                    $color={color}
-                  >
-                    <Download size={18} />
-                    {material.type === "pdf"
-                      ? "Baixar PDF"
-                      : material.type === "video"
-                      ? "Assistir"
-                      : "Ouvir"}
-                  </DownloadButton>
-                ) : null}
-              </MaterialCard>
-            );
-          })
-        )}
-      </ContentGrid>
+                {material.urlType === "audio" && (
+                  <div style={{ marginTop: "16px" }}>
+                    <audio controls style={{ width: "100%" }}>
+                      <source src={material.urlLink} />
+                      Seu navegador não suporta o elemento de áudio.
+                    </audio>
+                  </div>
+                )}
+              </MaterialContent>
+            </MaterialCard>
+          ))}
+        </ContentGrid>
+      )}
     </Container>
   );
 }

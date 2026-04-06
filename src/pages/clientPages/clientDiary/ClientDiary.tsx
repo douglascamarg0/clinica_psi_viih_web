@@ -1,6 +1,4 @@
-// src/pages/Diary/Diary.tsx
-import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
 import {
   format,
   startOfMonth,
@@ -8,12 +6,15 @@ import {
   eachDayOfInterval,
   isSameMonth,
   isToday,
+  isAfter,
+  startOfDay,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { Link } from "react-router-dom";
+import { useTheme } from "styled-components";
 import {
   Container,
   Header,
-  BackLink,
   Title,
   CalendarGrid,
   CalendarHeader,
@@ -30,25 +31,26 @@ import {
   MoodOption,
   TextArea,
   SaveButton,
+  DesktopText,
+  MobileIcon,
 } from "./styles";
 import {
   Smile,
   Frown,
   Meh,
   Laugh,
-  Heart,
-  Zap,
   Cloud,
-  Sun,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { Button } from "../../../components/button/Button";
-
-interface MoodEntry {
-  date: string;
-  mood: "excellent" | "good" | "okay" | "bad" | "awful";
-  note?: string;
-}
+import diaryService, {
+  CreateDiaryEntryDto,
+} from "../../../services/diary/diary.service";
+import { useAuth } from "../../../context/authContext/AuthContext";
+import { showAlert } from "../../../utils/sweetAlert";
+import { BackButton } from "../../../components/backButton";
 
 const moodConfig = {
   excellent: { label: "Excelente", icon: Laugh, color: "#10b981" },
@@ -59,51 +61,90 @@ const moodConfig = {
 };
 
 export default function ClientDiary() {
-  const [entries, setEntries] = useState<MoodEntry[]>([]);
+  const theme = useTheme();
+  const { user } = useAuth();
+  const [entries, setEntries] = useState<any[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [selectedMood, setSelectedMood] = useState<MoodEntry["mood"] | null>(
-    null
-  );
+  const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [loading, setLoading] = useState(false);
 
-  // Carregar do localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem("moodDiary");
-    if (saved) {
-      setEntries(JSON.parse(saved));
+  const loadEntries = useCallback(async () => {
+    if (!user) return;
+    try {
+      const result = await diaryService.findByPatient(+user.id);
+      if (result.status && result.data) {
+        setEntries(result.data);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar diário:", error);
     }
-  }, []);
+  }, [user]);
 
-  // Salvar no localStorage
   useEffect(() => {
-    localStorage.setItem("moodDiary", JSON.stringify(entries));
-  }, [entries]);
+    if (user) {
+      loadEntries();
+    }
+  }, [user, loadEntries]);
 
   const start = startOfMonth(currentMonth);
   const end = endOfMonth(currentMonth);
   const days = eachDayOfInterval({ start, end });
 
   const getEntryForDate = (date: Date) => {
-    return entries.find((e) => e.date === format(date, "yyyy-MM-dd"));
+    const formattedDate = format(date, "yyyy-MM-dd");
+    return entries.find((e) => e.date === formattedDate);
   };
 
-  const handleSave = () => {
-    if (!selectedDate || !selectedMood) return;
+  const handleSave = async () => {
+    if (!selectedDate || !selectedMood || !user) return;
 
     const dateStr = format(selectedDate, "yyyy-MM-dd");
-    const newEntry: MoodEntry = {
+    const data: CreateDiaryEntryDto = {
       date: dateStr,
-      mood: selectedMood,
+      mood: selectedMood as any,
       note: note.trim() || undefined,
+      patientId: +user.id,
     };
 
-    setEntries((prev) => {
-      const filtered = prev.filter((e) => e.date !== dateStr);
-      return [...filtered, newEntry];
-    });
+    try {
+      setLoading(true);
+      const result = await diaryService.create(data);
+      if (result.status) {
+        // Atualiza lista localmente ou recarrega
+        loadEntries();
+        closeModal();
+        showAlert.success("Sucesso", "Diário salvo com sucesso!");
+      } else {
+        showAlert.error("Erro", result.message || "Erro ao salvar.");
+      }
+    } catch (error) {
+      showAlert.error("Erro", "Erro de conexão.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    closeModal();
+  const openModal = (date: Date) => {
+    // Bloquear datas futuras
+    if (isAfter(startOfDay(date), startOfDay(new Date()))) {
+      showAlert.warning(
+        "Atenção",
+        "Você não pode preencher o diário para datas futuras.",
+      );
+      return;
+    }
+
+    const entry = getEntryForDate(date);
+    setSelectedDate(date);
+    if (entry) {
+      setSelectedMood(entry.mood);
+      setNote(entry.note || "");
+    } else {
+      setSelectedMood(null);
+      setNote("");
+    }
   };
 
   const closeModal = () => {
@@ -116,18 +157,13 @@ export default function ClientDiary() {
     setCurrentMonth((prev) =>
       direction === "prev"
         ? new Date(prev.getFullYear(), prev.getMonth() - 1)
-        : new Date(prev.getFullYear(), prev.getMonth() + 1)
+        : new Date(prev.getFullYear(), prev.getMonth() + 1),
     );
   };
 
-  const renderMoodIcon = (mood: MoodEntry["mood"]) => {
-    const Icon = moodConfig[mood].icon;
-    return Icon ? <Icon size={20} /> : null;
-  };
-
-  return (
+return (
     <Container>
-      <BackLink to="/cliente">Voltar</BackLink>
+      <BackButton />
       <Header>
         <Title>Diário de Humor</Title>
         <p>Acompanhe seu bem-estar dia a dia</p>
@@ -135,11 +171,17 @@ export default function ClientDiary() {
 
       <CalendarHeader>
         <Button variant="outline" onClick={() => navigateMonth("prev")}>
-          Anterior
+          <DesktopText>Anterior</DesktopText>
+          <MobileIcon>
+            <ChevronLeft size={20} />
+          </MobileIcon>
         </Button>
         <h3>{format(currentMonth, "MMMM yyyy", { locale: ptBR })}</h3>
         <Button variant="outline" onClick={() => navigateMonth("next")}>
-          Próximo
+          <DesktopText>Próximo</DesktopText>
+          <MobileIcon>
+            <ChevronRight size={20} />
+          </MobileIcon>
         </Button>
       </CalendarHeader>
 
@@ -156,10 +198,12 @@ export default function ClientDiary() {
           const entry = getEntryForDate(day);
           const mood = entry?.mood;
           const isCurrentMonth = isSameMonth(day, currentMonth);
+          const isFuture = isAfter(startOfDay(day), startOfDay(new Date()));
+          const hasEntry = !!entry;
 
           const renderMoodIcon = () => {
             if (!mood) return null;
-            const Icon = moodConfig[mood].icon;
+            const Icon = moodConfig[mood as keyof typeof moodConfig]?.icon;
             return Icon ? <Icon size={20} /> : null;
           };
 
@@ -168,11 +212,13 @@ export default function ClientDiary() {
               key={day.toISOString()}
               $isToday={isToday(day)}
               $isCurrentMonth={isCurrentMonth}
-              onClick={() => setSelectedDate(day)}
+              $hasEntry={hasEntry}
+              $isFuture={isFuture}
+              onClick={() => openModal(day)}
             >
               <span className="date">{format(day, "d")}</span>
-              {renderMoodIcon() && (
-                <MoodButton mood={mood!}>{renderMoodIcon()}</MoodButton>
+              {renderMoodIcon() && mood && (
+                <MoodButton mood={mood as any}>{renderMoodIcon()}</MoodButton>
               )}
             </DayCell>
           );
@@ -212,7 +258,7 @@ export default function ClientDiary() {
                     key={key}
                     $selected={isSelected}
                     $color={config.color}
-                    onClick={() => setSelectedMood(key as MoodEntry["mood"])}
+                    onClick={() => setSelectedMood(key)}
                   >
                     {Icon && <Icon size={32} />}
                     <span>{config.label}</span>
@@ -228,8 +274,12 @@ export default function ClientDiary() {
               rows={4}
             />
 
-            <SaveButton onClick={handleSave} disabled={!selectedMood} fullWidth>
-              Salvar Humor
+            <SaveButton
+              onClick={handleSave}
+              disabled={!selectedMood || loading}
+              fullWidth
+            >
+              {loading ? "Salvando..." : "Salvar Humor"}
             </SaveButton>
           </ModalContent>
         </ModalOverlay>

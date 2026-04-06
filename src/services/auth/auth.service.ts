@@ -20,14 +20,48 @@ export interface ResultDTO<T = any> {
     data?: T;
 }
 
+// Interface para os dados do paciente
+export interface PatientData {
+    id: number;
+    idUser: number;
+    cel?: string;
+    tel?: string;
+    whatsapp?: string;
+    cep?: string;
+    endereco?: string;
+    numResidencia?: string;
+    cidade?: string;
+    estado?: string;
+    birthDate?: string;
+    occupation?: string;
+    maritalStatus?: string;
+    emergencyContactName?: string;
+    emergencyContactPhone?: string;
+    isUnderMedication: boolean;
+    medicationDetails?: string;
+    therapyHistory?: string;
+    mainComplaint?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
 // Interface para os dados do usuário
 export interface User {
     id: number;
     name: string;
     email: string;
-    role?: 'pacient' | 'psicologa';
+    role?: 'pacient' | 'psicologa' | 'admin';
+    roles?: ('pacient' | 'psicologa' | 'admin')[];
+    isActive: boolean;
+    password_access_step?: string | null;
     createdAt: string;
     updatedAt: string;
+    patient?: PatientData;
+    // LGPD
+    consentGiven?: boolean;
+    consentDate?: string;
+    consentIp?: string;
+    consentVersion?: string;
 }
 
 // Interface para a resposta de login
@@ -35,6 +69,12 @@ export interface LoginResponse {
     access_token: string;
     refresh_token: string;
     user: User;
+}
+
+// Expanding User interface for typescript
+export interface UserUpdateConsent {
+    consentGiven: boolean;
+    consentVersion: string;
 }
 
 // Serviço de autenticação
@@ -48,7 +88,7 @@ const authService = {
         console.log('🔐 [auth.service] Iniciando login:', { email: loginDto.email });
         console.log('🌐 [auth.service] URL da API:', api.defaults.baseURL);
         console.log('📤 [auth.service] Enviando requisição para:', `${api.defaults.baseURL}/auth/login`);
-        
+
         try {
             const response = await api.post<ResultDTO<LoginResponse>>('/auth/login', loginDto);
             console.log('✅ [auth.service] Resposta da API recebida');
@@ -151,6 +191,15 @@ const authService = {
     getCurrentUser: (): User | null => {
         const userData = localStorage.getItem('auth_user');
         return userData ? JSON.parse(userData) : null;
+    },
+
+    /**
+     * Valida a senha secundária (Access Step)
+     * @param password - Senha secundária
+     */
+    validateAccessStep: async (password: string): Promise<ResultDTO> => {
+        const response = await api.post<ResultDTO>('/users/validate-access-step', { password });
+        return response.data;
     },
 };
 

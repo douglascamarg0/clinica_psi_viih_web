@@ -7,6 +7,8 @@ import { Form } from "./styles";
 import { useAuth } from "../../context/authContext/AuthContext";
 import { Input } from "../../components/input/Input";
 import { Button } from "../../components/button/Button";
+import { showAlert } from "../../utils/sweetAlert";
+import { LoadingSpinner } from "../../components/loading/LoadingSpinner";
 
 const schema = z.object({
   email: z.string().email("E-mail inválido"),
@@ -16,10 +18,9 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function Login() {
-  const { login, user } = useAuth();
+  const { login, user, isLoading } = useAuth();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [loginSuccess, setLoginSuccess] = useState(false);
   const {
     register,
     handleSubmit,
@@ -28,38 +29,28 @@ export default function Login() {
     resolver: zodResolver(schema),
   });
 
-  // Redireciona quando o usuário for definido após login bem-sucedido
+  // Redireciona se o usuário já estiver logado ou após login
   useEffect(() => {
-    if (loginSuccess && user) {
-      console.log('🧭 [Login] Usuário definido, redirecionando:', user);
-      if (user.role === 'psychologist') {
-        console.log('🧭 [Login] Redirecionando para /psicologa');
-        navigate("/psicologa");
-      } else {
-        console.log('🧭 [Login] Redirecionando para /cliente');
-        navigate("/cliente");
-      }
-      setLoginSuccess(false);
+    if (!isLoading && user) {
+      console.log("🧭 [Login] Usuário autenticado com sucesso!, redirecionando:", user);
+      navigate("/dashboard");
     }
-  }, [user, loginSuccess, navigate]);
+  }, [user, isLoading, navigate]);
 
   const onSubmit = async (data: FormData) => {
     if (isSubmitting) return;
-    
-    console.log('📝 [Login] Submetendo formulário:', { email: data.email });
+
+    console.log("📝 [Login] Submetendo formulário:", { email: data.email });
     try {
       setIsSubmitting(true);
       const success = await login(data.email, data.password);
-      console.log('✅ [Login] Resultado do login:', success);
-      console.log('👤 [Login] Usuário atual após login:', user);
-      
-      if (success) {
-        setLoginSuccess(true);
-      }
-      // Se não teve sucesso, o AuthContext já mostra o alert
+      console.log("✅ [Login] Resultado do login:", success);
+      console.log("👤 [Login] Usuário atual após login:", user);
+
+      // Se sucesso, o useEffect vai lidar com o redirecionamento quando o user mudar
     } catch (error) {
       console.error("❌ [Login] Erro no login:", error);
-      alert("Erro ao fazer login. Tente novamente.");
+      showAlert.error("Erro ao fazer login", "Tente novamente.");
     } finally {
       setIsSubmitting(false);
     }
@@ -90,7 +81,7 @@ export default function Login() {
         </p>
       )}
       <Button type="submit" fullWidth disabled={isSubmitting}>
-        {isSubmitting ? "Entrando..." : "Entrar"}
+        {isSubmitting ? <LoadingSpinner size="20px" color="white" /> : "Entrar"}
       </Button>
       <p style={{ marginTop: "16px", fontSize: "0.9rem" }}>
         Cliente: <code>cliente@teste.com / 123</code>

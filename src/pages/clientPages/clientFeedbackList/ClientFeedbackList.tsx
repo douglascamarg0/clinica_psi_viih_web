@@ -1,12 +1,16 @@
 // src/pages/ClientFeedback/ClientFeedbackList.tsx
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
 import { Button } from "../../../components/button/Button";
 import { Input } from "../../../components/input/Input";
+import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
+import consultationsService, {
+  Consultation,
+} from "../../../services/consultations/consultations.service";
 import {
   Container,
   Header,
-  BackLink,
   Title,
   FilterBar,
   FilterGroup,
@@ -16,60 +20,53 @@ import {
   SessionInfo,
   SessionDate,
   SessionTopic,
-  ViewButton,
 } from "./styles";
-
-const mockFeedbacks = [
-  {
-    id: 1,
-    date: "2025-11-10",
-    topic: "Ansiedade no Trabalho",
-    summary:
-      "Avanço na identificação de gatilhos. Prática de respiração 4-7-8 recomendada.",
-    fullFeedback:
-      "Você mostrou grande abertura ao falar sobre os desafios no trabalho. Identificamos 3 gatilhos principais: reuniões com chefe, prazos apertados e feedback negativo. Excelente progresso na técnica de respiração 4-7-8. Tarefa: registrar 3 momentos de ansiedade na semana.",
-    duration: "50 min",
-    type: "Online",
-  },
-  {
-    id: 2,
-    date: "2025-10-28",
-    topic: "Relacionamentos",
-    summary:
-      'Melhora na comunicação assertiva. Exercício de "eu sinto" praticado.',
-    fullFeedback:
-      'Ótimo uso da técnica "eu sinto" em situações reais. Redução de 60% nas discussões com parceiro. Continuar com o diário de interações. Próximo passo: estabelecer limites saudáveis.',
-    duration: "50 min",
-    type: "Online",
-  },
-  {
-    id: 3,
-    date: "2025-10-15",
-    topic: "Autoestima",
-    summary:
-      "Início do trabalho com crenças limitantes. Lista de conquistas criada.",
-    fullFeedback:
-      "Primeira sessão focada em autoimagem. Identificamos 5 crenças negativas sobre capacidade. Criamos lista com 10 conquistas reais. Tarefa semanal: repetir 3 afirmações positivas diariamente.",
-    duration: "50 min",
-    type: "Presencial",
-  },
-];
+import { showAlert } from "../../../utils/sweetAlert";
+import { BackButton } from "../../../components/backButton";
 
 export default function ClientFeedbackList() {
+  const navigate = useNavigate();
+  const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const filtered = mockFeedbacks.filter((fb) => {
-    const matchesSearch =
-      fb.topic.toLowerCase().includes(search.toLowerCase()) ||
-      fb.summary.toLowerCase().includes(search.toLowerCase());
-    const matchesDate = !dateFilter || fb.date === dateFilter;
-    return matchesSearch && matchesDate;
+  useEffect(() => {
+    loadConsultations();
+  }, []);
+
+  const loadConsultations = async () => {
+    try {
+      setLoading(true);
+      const result = await consultationsService.findAll();
+      if (result.status && result.data) {
+        // Only show finalized consultations that HAVE feedback
+        const finalized = result.data.filter(
+          (c) => c.status === "Finalizado" && c.feedBack,
+        );
+        setConsultations(finalized);
+      }
+    } catch (error) {
+      console.error("Erro ao carregar feedbacks:", error);
+      showAlert.error("Erro", "Não foi possível carregar seus feedbacks.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filtered = consultations.filter((c) => {
+    const scheduledDate = new Date(c.scheduledAt).toISOString().split("T")[0];
+    const matchesDate = !dateFilter || scheduledDate === dateFilter;
+    return matchesDate;
   });
 
-  return (
+  if (loading) {
+    return <LoadingSpinner fullPage />;
+  }
+
+return (
     <Container>
-      <BackLink to="/cliente">Voltar ao Dashboard</BackLink>
+      <BackButton />
       <Header>
         <Title>Feedback das Consultas</Title>
         <p>Acompanhe o progresso das suas sessões com a Dra. Vitória</p>
@@ -77,9 +74,9 @@ export default function ClientFeedbackList() {
 
       <FilterBar>
         <FilterGroup>
-          <Label>Buscar por assunto</Label>
+          <Label>Buscar no feedback</Label>
           <Input
-            placeholder="Ex: ansiedade, relacionamentos..."
+            placeholder="Ex: ansiedade, exercícios..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -96,38 +93,60 @@ export default function ClientFeedbackList() {
       </FilterBar>
 
       <FeedbackGrid>
-        {filtered.map((fb) => (
-          <FeedbackCard key={fb.id}>
-            <SessionInfo>
-              <SessionDate>
-                {new Date(fb.date).toLocaleDateString("pt-BR")}
-              </SessionDate>
+        {filtered.length === 0 ? (
+          <div
+            style={{
+              textAlign: "center",
+              padding: "40px",
+              backgroundColor: "white",
+              borderRadius: "12px",
+            }}
+          >
+            <p>Nenhum feedback encontrado.</p>
+          </div>
+        ) : (
+          filtered.map((c) => (
+            <FeedbackCard key={c.id}>
+              <SessionInfo>
+                <SessionDate>
+                  {new Date(c.scheduledAt).toLocaleDateString("pt-BR")}
+                </SessionDate>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "8px",
+                    fontSize: "0.85rem",
+                    color: "#666",
+                  }}
+                >
+                  <span>
+                    {new Date(c.scheduledAt).toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                  <span>•</span>
+                  <span>Online</span>
+                </div>
+              </SessionInfo>
+
+              <SessionTopic>Sessão de Psicoterapia</SessionTopic>
+
               <div
-                style={{
-                  display: "flex",
-                  gap: "8px",
-                  fontSize: "0.85rem",
-                  color: "#666",
-                }}
+                onClick={() =>
+                  navigate("/cliente/feedback-detalhe", {
+                    state: { consultationId: c.id },
+                  })
+                }
+                style={{ cursor: "pointer", marginTop: "16px" }}
               >
-                <span>{fb.duration}</span>
-                <span>•</span>
-                <span>{fb.type}</span>
+                <Button fullWidth variant="outline">
+                  Ver Feedback Completo
+                </Button>
               </div>
-            </SessionInfo>
-
-            <SessionTopic>{fb.topic}</SessionTopic>
-            <p style={{ margin: "12px 0", color: "#555", lineHeight: "1.5" }}>
-              {fb.summary}
-            </p>
-
-            <ViewButton to={`/cliente/feedback/${fb.id}`}>
-              <Button fullWidth variant="outline">
-                Ver Detalhes
-              </Button>
-            </ViewButton>
-          </FeedbackCard>
-        ))}
+            </FeedbackCard>
+          ))
+        )}
       </FeedbackGrid>
     </Container>
   );

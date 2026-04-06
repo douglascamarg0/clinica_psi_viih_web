@@ -1,9 +1,10 @@
-// src/pages/Forum/Questions/ForumQuestions.tsx
-import { useParams, Link } from "react-router-dom";
-import { useState } from "react";
+import { useParams, Link, useLocation } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+import { Heart, BadgeCheck, MessageCircle, Activity } from "lucide-react";
+import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
+import { EmptyState } from "../../../components/emptyState/EmptyState";
 import {
   Container,
-  BackLink,
   Header,
   ActionBar,
   AskButton,
@@ -11,8 +12,6 @@ import {
   FilterGroup,
   Label,
   SearchInput,
-  AgeInput,
-  SexSelect,
   StatusSelect,
   QuestionList,
   QuestionCard,
@@ -23,190 +22,24 @@ import {
   Pagination,
   PageButton,
 } from "./styles";
+import { useTheme } from "styled-components";
 import { Button } from "../../../components/button/Button";
-
-const mockQuestions = [
-  {
-    id: 1,
-    text: "Estou muito ansiosa com o trabalho...",
-    answered: true,
-    answer:
-      "Respire fundo 4-7-8 e identifique gatilhos. Vamos trabalhar nisso na próxima sessão.",
-    date: "14/11/2025 ás 14:30",
-    idade: 28,
-    sexo: "feminino",
-  },
-  {
-    id: 2,
-    text: "Tenho medo de falar em público...",
-    answered: false,
-    date: "13/11/2025 ás 14:30",
-    idade: 35,
-    sexo: "masculino",
-  },
-  {
-    id: 3,
-    text: "Como lidar com pensamentos intrusivos?",
-    answered: true,
-    answer: "Pratique mindfulness 5 min/dia. Anote e desafie os pensamentos.",
-    date: "12/11/2025 ás 14:30",
-    idade: 22,
-    sexo: "outro",
-  },
-  {
-    id: 4,
-    text: "Meu medo de socializar é cada vez mais grande...",
-    answered: true,
-    answer: "Pratique mindfulness 5 min/dia e desafie seus pensamentos.",
-    date: "10/11/2025 ás 14:30",
-    idade: 40,
-    sexo: "masculino",
-  },
-  {
-    id: 5,
-    text: "Como lidar com minha ansiedade?",
-    answered: false,
-    date: "09/11/2025 ás 14:30",
-    idade: 25,
-    sexo: "feminino",
-  },
-  {
-    id: 6,
-    text: "Meu parceiro não me apoia...",
-    answered: true,
-    answer: "Pratique técnicas de apoio mútuo com o parceiro.",
-    date: "08/11/2025 ás 14:30",
-    idade: 30,
-    sexo: "outro",
-  },
-  {
-    id: 7,
-    text: "Meu trabalho é muito estressante...",
-    answered: false,
-    date: "07/11/2025 ás 14:30",
-    idade: 22,
-    sexo: "masculino",
-  },
-  {
-    id: 8,
-    text: "Como lidar com meu medo de fracassar?",
-    answered: true,
-    answer: "Pratique técnicas de resiliência e desafie seus pensamentos.",
-    date: "06/11/2025 ás 14:30",
-    idade: 35,
-    sexo: "feminino",
-  },
-  {
-    id: 9,
-    text: "Meu relacionamento com meu pai é cada vez mais distante...",
-    answered: false,
-    date: "05/11/2025 ás 14:30",
-    idade: 45,
-    sexo: "masculino",
-  },
-  {
-    id: 10,
-    text: "Como lidar com minha autoestima baixa?",
-    answered: true,
-    answer: "Pratique técnicas de autoestima e desafie seus pensamentos.",
-    date: "04/11/2025 ás 14:30",
-    idade: 28,
-    sexo: "feminino",
-  },
-  {
-    id: 11,
-    text: "Meu filho sofre de ansiedade...",
-    answered: false,
-    date: "03/11/2025 ás 14:30",
-    idade: 32,
-    sexo: "feminino",
-  },
-  {
-    id: 12,
-    text: "Meu medo de falar em público é cada vez maior...",
-    answered: true,
-    answer:
-      "Pratique técnicas de respiração profunda e desafie seus pensamentos.",
-    date: "02/11/2025 ás 14:30",
-    idade: 25,
-    sexo: "masculino",
-  },
-  {
-    id: 13,
-    text: "Como lidar com meu medo de falar com a polícia?",
-    answered: false,
-    date: "01/11/2025 ás 14:30",
-    idade: 40,
-    sexo: "outro",
-  },
-  {
-    id: 14,
-    text: "Meu filho sofre de depressão...",
-    answered: true,
-    answer: "Pratique técnicas de resiliência e desafie seus pensamentos.",
-    date: "31/10/2025 ás 14:30",
-    idade: 35,
-    sexo: "masculino",
-  },
-  {
-    id: 15,
-    text: "Como lidar com meu medo de falar com médicos?",
-    answered: false,
-    date: "30/10/2025 ás 14:30",
-    idade: 45,
-    sexo: "feminino",
-  },
-  {
-    id: 16,
-    text: "Meu filho sofre de ansiedade...",
-    answered: true,
-    answer:
-      "Pratique técnicas de respiração profunda e desafie seus pensamentos.",
-    date: "29/10/2025 ás 14:30",
-    idade: 28,
-    sexo: "feminino",
-  },
-  {
-    id: 17,
-    text: "Como lidar com minha ansiedade?",
-    answered: false,
-    date: "28/10/2025 ás 14:30",
-    idade: 30,
-    sexo: "masculino",
-  },
-  {
-    id: 18,
-    text: "Meu filho sofre de depressão...",
-    answered: true,
-    answer: "Pratique técnicas de resiliência e desafie seus pensamentos.",
-    date: "27/10/2025 ás 14:30",
-    idade: 35,
-    sexo: "masculino",
-  },
-  {
-    id: 19,
-    text: "Como lidar com meu medo de falar com a polícia?",
-    answered: false,
-    date: "26/10/2025 ás 14:30",
-    idade: 40,
-    sexo: "outro",
-  },
-  {
-    id: 20,
-    text: "Meu filho sofre de ansiedade...",
-    answered: true,
-    answer:
-      "Pratique técnicas de respiração profunda e desafie seus pensamentos.",
-    date: "25/10/2025 ás 14:30",
-    idade: 28,
-    sexo: "feminino",
-  },
-];
+import { BackButton } from "../../../components/backButton";
+import forumService, {
+  ForumQuestion,
+} from "../../../services/forum/forum.service";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 
 const ITEMS_PER_PAGE = 5;
 
 export default function ForumQuestions() {
+  const theme = useTheme();
   const { themeId } = useParams();
+  const location = useLocation();
+  const [questions, setQuestions] = useState<ForumQuestion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState({
     search: "",
@@ -215,36 +48,82 @@ export default function ForumQuestions() {
     status: "todas",
   });
 
-  const themeName =
-    {
-      ansiedade: "Ansiedade e Estresse",
-      relacionamentos: "Relacionamentos",
-      autoestima: "Autoestima",
-    }[themeId || ""] || "Fórum";
+  const themeName = location.state?.title || "Perguntas do Tema";
 
-  const filtered = mockQuestions.filter((q) => {
-    const matchesSearch = q.text
-      .toLowerCase()
-      .includes(filters.search.toLowerCase());
-    const matchesIdade = !filters.idade || q.idade === Number(filters.idade);
-    const matchesSexo = !filters.sexo || q.sexo === filters.sexo;
+  const loadQuestions = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const result = await forumService.getQuestionsByTheme(Number(themeId));
+      if (result.status && result.data) {
+        setQuestions(result.data);
+      } else {
+        setError(result.message || "Erro ao carregar perguntas.");
+      }
+    } catch (error) {
+      console.error("Erro ao carregar perguntas:", error);
+      setError("Erro de conexão com o servidor.");
+    } finally {
+      setLoading(false);
+    }
+  }, [themeId]);
+
+  useEffect(() => {
+    if (themeId) {
+      loadQuestions();
+    }
+  }, [themeId, loadQuestions]);
+
+  const handleLike = async (answerId: number) => {
+    try {
+      const result = await forumService.likeAnswer(answerId);
+      if (result.status && result.data) {
+        const updatedLikes = result.data.likes; // Capture to avoid null check issues in map
+        setQuestions((prev) =>
+          prev.map((q) => {
+            if (q.answers) {
+              return {
+                ...q,
+                answers: q.answers.map((a) =>
+                  a.id === answerId ? { ...a, likes: updatedLikes } : a,
+                ),
+              };
+            }
+            return q;
+          }),
+        );
+      }
+    } catch (error) {
+      console.error("Erro ao curtir:", error);
+    }
+  };
+
+  const filtered = questions.filter((q) => {
+    const textContent = (q.content + " " + q.title).toLowerCase();
+    const matchesSearch = textContent.includes(filters.search.toLowerCase());
+
+    // Skipping age/sex filters for now as data is not available in backend entity
+
+    const isAnswered = q.answers && q.answers.length > 0;
+
     const matchesStatus =
       filters.status === "todas" ||
-      (filters.status === "respondidas" && q.answered) ||
-      (filters.status === "nao-respondidas" && !q.answered);
-    return matchesSearch && matchesIdade && matchesSexo && matchesStatus;
+      (filters.status === "respondidas" && isAnswered) ||
+      (filters.status === "nao-respondidas" && !isAnswered);
+
+    return matchesSearch && matchesStatus;
   });
 
   const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
   const paginated = filtered.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
+    currentPage * ITEMS_PER_PAGE,
   );
 
   return (
     <Container>
-      <BackLink to="/forum">Voltar aos Temas</BackLink>
-
+      <BackButton />
+ 
       <Header>{themeName}</Header>
 
       <ActionBar>
@@ -261,47 +140,17 @@ export default function ForumQuestions() {
           <SearchInput
             placeholder="Palavras da pergunta..."
             value={filters.search}
-            onChange={(e) =>
+            onChange={(e: any) =>
               setFilters((prev) => ({ ...prev, search: e.target.value }))
             }
           />
         </FilterGroup>
 
         <FilterGroup>
-          <Label>Idade</Label>
-          <AgeInput
-            type="number"
-            min="13"
-            max="120"
-            placeholder="Ex: 28"
-            value={filters.idade}
-            onChange={(e) =>
-              setFilters((prev) => ({ ...prev, idade: e.target.value }))
-            }
-          />
-        </FilterGroup>
-
-        <FilterGroup>
-          <Label>Sexo</Label>
-          <SexSelect
-            value={filters.sexo}
-            onChange={(e) =>
-              setFilters((prev) => ({ ...prev, sexo: e.target.value }))
-            }
-          >
-            <option value="">Todos</option>
-            <option value="feminino">Feminino</option>
-            <option value="masculino">Masculino</option>
-            <option value="outro">Outro</option>
-            <option value="nao-informado">Prefiro não dizer</option>
-          </SexSelect>
-        </FilterGroup>
-
-        <FilterGroup>
           <Label>Status</Label>
           <StatusSelect
             value={filters.status}
-            onChange={(e) =>
+            onChange={(e: any) =>
               setFilters((prev) => ({ ...prev, status: e.target.value }))
             }
           >
@@ -313,24 +162,179 @@ export default function ForumQuestions() {
       </FilterBar>
 
       <QuestionList>
-        {paginated.map((q) => (
-          <QuestionCard key={q.id} answered={q.answered}>
-            <div>
-              <QuestionHeader>
-                <QuestionText>{q.text}</QuestionText>
-                <QuestionDate>
-                  {q.idade} anos •{" "}
-                  {q.sexo === "nao-informado" ? "Anônimo" : q.sexo} • {q.date}
-                </QuestionDate>
-              </QuestionHeader>
-              {q.answered && (
-                <AnswerBox>
-                  <strong>Resposta da Dra. Vitória:</strong> {q.answer}
-                </AnswerBox>
-              )}
-            </div>
-          </QuestionCard>
-        ))}
+        {loading ? (
+          <div style={{ textAlign: "center", padding: "60px 20px" }}>
+            <LoadingSpinner size="50px" />
+            <p
+              style={{
+                marginTop: "20px",
+                color: theme.colors.gray,
+                fontSize: "1rem",
+              }}
+            >
+              Carregando perguntas...
+            </p>
+          </div>
+        ) : error ? (
+          <div
+            style={{
+              textAlign: "center",
+              padding: "60px 20px",
+              color: "#ef4444",
+            }}
+          >
+            <Activity
+              size={48}
+              style={{ margin: "0 auto 16px", opacity: 0.5 }}
+            />
+            <p>{error}</p>
+            <Button
+              variant="outline"
+              onClick={loadQuestions}
+              style={{ marginTop: "16px" }}
+            >
+              Tentar Novamente
+            </Button>
+          </div>
+        ) : paginated.length === 0 ? (
+          <EmptyState
+            icon={MessageCircle}
+            title={
+              filtered.length === 0 && questions.length > 0
+                ? "Nenhuma pergunta encontrada"
+                : "Este tema está vazio"
+            }
+            description={
+              filtered.length === 0 && questions.length > 0
+                ? "Tente buscar por outros termos."
+                : "Seja o primeiro a fazer uma pergunta sobre este assunto!"
+            }
+            action={
+              <Link to="/forum/perguntar">
+                <Button>Fazer Pergunta</Button>
+              </Link>
+            }
+          />
+        ) : (
+          paginated.map((q) => (
+            <QuestionCard
+              key={q.id}
+              answered={q.answers && q.answers.length > 0}
+            >
+              <div>
+                <QuestionHeader>
+                  <QuestionText>{q.content}</QuestionText>
+                  <QuestionDate>
+                    {format(new Date(q.createdAt), "dd/MM/yyyy 'às' HH:mm", {
+                      locale: ptBR,
+                    })}
+                  </QuestionDate>
+                </QuestionHeader>
+                {q.answers && q.answers.length > 0 && (
+                  <div style={{ marginTop: "16px" }}>
+                    {q.answers.map((answer) => (
+                      <AnswerBox key={answer.id}>
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "6px",
+                            }}
+                          >
+                            <strong style={{ color: theme.colors.secondary }}>
+                              {answer.user?.name || "Psicóloga"}
+                            </strong>
+                            {(answer.user?.role === "psicologa" ||
+                              answer.user?.name === "Vitória Santos") && (
+                              <div
+                                title="Psicóloga Verificada"
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  color: "#3b82f6",
+                                }}
+                              >
+                                <BadgeCheck
+                                  size={16}
+                                  fill="#3b82f6"
+                                  color="white"
+                                />
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: "0.8rem",
+                              color: theme.colors.gray,
+                            }}
+                          >
+                            {format(new Date(answer.createdAt), "dd MMM", {
+                              locale: ptBR,
+                            })}
+                          </span>
+                        </div>
+
+                        <p
+                          style={{
+                            margin: 0,
+                            color: theme.colors.text,
+                            lineHeight: "1.5",
+                          }}
+                        >
+                          {answer.content}
+                        </p>
+
+                        <div
+                          style={{
+                            marginTop: "12px",
+                            display: "flex",
+                            gap: "12px",
+                          }}
+                        >
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation(); // Avoid triggering card events if valid
+                              handleLike(answer.id);
+                            }}
+                            style={{
+                              background: "none",
+                              border: "none",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "4px",
+                              cursor: "pointer",
+                              color:
+                                (answer.likes || 0) > 0
+                                  ? "#ef4444"
+                                  : theme.colors.gray,
+                              fontSize: "0.85rem",
+                            }}
+                          >
+                            <Heart
+                              size={16}
+                              fill={
+                                (answer.likes || 0) > 0 ? "#ef4444" : "none"
+                              }
+                            />
+                            {answer.likes || 0} Apoios
+                          </button>
+                        </div>
+                      </AnswerBox>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </QuestionCard>
+          ))
+        )}
       </QuestionList>
 
       {totalPages > 1 && (
